@@ -9,11 +9,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    
-    <!-- THIS IS WHAT WAS MISSING -->
-    <uses-permission
-        android:name="android.permission.ACCESS_MOCK_LOCATION"
-        tools:ignore="MockLocation" />
+    <uses-permission android:name="android.permission.ACCESS_MOCK_LOCATION" tools:ignore="MockLocation" />
 
     <application
         android:name=".EgressApp"
@@ -39,5 +35,15 @@
             android:name=".core.MockLocationService"
             android:exported="false"
             android:foregroundServiceType="location" />
+
+        <!-- ADDED VPN SERVICE -->
+        <service
+            android:name=".core.EgressVpnService"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>
