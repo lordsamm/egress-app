@@ -26,6 +26,7 @@ import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
 
 @Composable
@@ -117,14 +118,20 @@ fun LocationScreen(vm: MainViewModel) {
                         setMultiTouchControls(true)
                         controller.setZoom(4.0)
                         controller.setCenter(GeoPoint(pickedLat, pickedLon))
-                        setOnTouchListener { _, _, _ -> false }
-                        addMapListener(object : MapEventsReceiver {
+                        
+                        // FIXED: 2 parameters instead of 3
+                        setOnTouchListener { _, _ -> false } 
+                        
+                        // FIXED: osmdroid requires MapEventsOverlay for taps
+                        val mapEventsReceiver = object : MapEventsReceiver {
                             override fun singleTapConfirmedHelper(p: GeoPoint?): Boolean {
                                 p?.let { setPoint(it.latitude, it.longitude, null) }
                                 return true
                             }
                             override fun longPressHelper(p: GeoPoint?): Boolean = false
-                        })
+                        }
+                        overlays.add(MapEventsOverlay(mapEventsReceiver))
+                        
                         mapView = this
                     }
                 }
