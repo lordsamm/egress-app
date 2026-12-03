@@ -13,11 +13,6 @@ android {
         versionCode = 1
         versionName = "0.2-w2"
 
-        externalNativeBuild {
-            cmake {
-                cppFlags ""
-            }
-        }
         ndk {
             abiFilters.add("arm64-v8a")
         }
