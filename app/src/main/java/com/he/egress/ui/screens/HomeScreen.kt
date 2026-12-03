@@ -1,0 +1,116 @@
+package com.he.egress.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.he.egress.ui.components.ActionPill
+import com.he.egress.ui.components.ConnectionRing
+import com.he.egress.ui.components.StatCard
+import com.he.egress.ui.theme.C
+import com.he.egress.vm.MainViewModel
+
+@Composable
+fun HomeScreen(vm: MainViewModel, onNav: (String) -> Unit) {
+    val state by vm.ui.collectAsState()
+    val haptic = LocalHapticFeedback.current
+
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(C.Bg0, C.Bg1)))) {
+        Box(
+            Modifier
+                .size(340.dp)
+                .offset(x = 140.dp, y = (-100).dp)
+                .blur(70.dp)
+                .background(
+                    Brush.radialGradient(listOf(C.Primary.copy(alpha = 0.35f), Color.Transparent)),
+                    CircleShape
+                )
+        )
+        Box(
+            Modifier
+                .size(280.dp)
+                .align(Alignment.BottomStart)
+                .offset(x = (-120).dp, y = 120.dp)
+                .blur(70.dp)
+                .background(
+                    Brush.radialGradient(listOf(C.Cyan.copy(alpha = 0.28f), Color.Transparent)),
+                    CircleShape
+                )
+        )
+
+        Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp)) {
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("egress", style = MaterialTheme.typography.titleLarge, color = C.TextHi, fontWeight = FontWeight.Black)
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = {
+                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                    vm.refreshMockGrant()
+                    vm.pingProxy()
+                }) {
+                    Icon(Icons.Rounded.Refresh, null, tint = C.TextMid)
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
+
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                ConnectionRing(
+                    proxy = state.proxy,
+                    loc = state.location,
+                    onTap = { vm.toggleLocation() }
+                )
+            }
+
+            Spacer(Modifier.height(20.dp))
+
+            Text(
+                state.activeProfile?.name ?: "no identity selected",
+                style = MaterialTheme.typography.titleMedium,
+                color = C.TextHi,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center
+            )
+            Text(
+                state.activeProfile?.summary ?: "create an identity to begin",
+                style = MaterialTheme.typography.bodyMedium,
+                color = C.TextLo,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(Modifier.height(28.dp))
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                StatCard("exit ip", state.exitIp, Modifier.weight(1f), accent = C.Cyan)
+                StatCard("country", state.exitCountry, Modifier.weight(1f), accent = C.Primary)
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ActionPill(Icons.Rounded.Dns, "identities", Modifier.weight(1f)) { onNav("profiles") }
+                ActionPill(Icons.Rounded.Map, "location", Modifier.weight(1f)) { onNav("location") }
+                ActionPill(Icons.Rounded.Apps, "apps", Modifier.weight(1f)) { onNav("apps") }
+            }
+            Spacer(Modifier.height(20.dp))
+        }
+    }
+}
