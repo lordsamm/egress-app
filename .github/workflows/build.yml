@@ -16,10 +16,6 @@ jobs:
           git config --global url."https://github.com/".insteadOf "git@github.com:"
           git clone --recursive https://github.com/heiher/hev-socks5-tunnel.git app/src/main/cpp/hev-socks5-tunnel
           rm -f app/src/main/cpp/hev-socks5-tunnel/src/hev-main.c
-          
-          # COPY THE AUTHOR'S EXACT CONFIG FILES INTO LWIP
-          cp app/src/main/cpp/hev-socks5-tunnel/src/lwipopts.h app/src/main/cpp/hev-socks5-tunnel/third-part/lwip/src/include/
-          cp app/src/main/cpp/hev-socks5-tunnel/src/cc.h app/src/main/cpp/hev-socks5-tunnel/third-part/lwip/src/include/arch/
 
       - uses: actions/setup-java@v4
         with:
