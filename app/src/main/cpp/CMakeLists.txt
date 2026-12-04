@@ -14,8 +14,8 @@ include_directories(
     ${CMAKE_CURRENT_SOURCE_DIR}/libyaml/include
 )
 
-# BRUTE FORCE: Find every folder inside hev-socks5-tunnel and add it to includes
-file(GLOB_RECURSE TUNNEL_HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/*.h")
+# Brute force include EVERY directory with a header in the tunnel and rbtree
+file(GLOB_RECURSE TUNNEL_HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/*.h" "${CMAKE_CURRENT_SOURCE_DIR}/hev-rbtree/*.h")
 foreach(header ${TUNNEL_HEADERS})
     get_filename_component(dir ${header} DIRECTORY)
     include_directories(${dir})
@@ -24,15 +24,16 @@ endforeach()
 # Glob sources
 file(GLOB HEV_TASK_SYSTEM_SOURCES hev-task-system/src/*.c)
 file(GLOB_RECURSE HEV_SOCKS5_SOURCES hev-socks5-tunnel/src/*.c)
+file(GLOB_RECURSE HEV_RBTREE_SOURCES hev-rbtree/src/*.c)
 file(GLOB_RECURSE LWIP_SOURCES lwip/src/*.c)
 file(GLOB_RECURSE YAML_SOURCES libyaml/src/*.c)
 
-# Remove lwip tests
 list(FILTER LWIP_SOURCES EXCLUDE REGEX ".*/test/.*")
 
 add_library(hev-core STATIC
     ${HEV_TASK_SYSTEM_SOURCES}
     ${HEV_SOCKS5_SOURCES}
+    ${HEV_RBTREE_SOURCES}
     ${LWIP_SOURCES}
     ${YAML_SOURCES}
 )
