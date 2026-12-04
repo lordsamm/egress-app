@@ -10,6 +10,7 @@ include_directories(
     ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/src
     ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/src/include
     ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/src/misc
+    ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/src/core/src
     ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/src/core
     ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/third-part/lwip/src/include
     ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/third-part/yaml/include

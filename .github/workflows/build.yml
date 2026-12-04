@@ -11,12 +11,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       
-      - name: Clone dependencies
+      - name: Clone dependencies & fetch submodules
         run: |
-          # Clone the tunnel and ALL its submodules (lwip, yaml, task-system) at once
-          git clone --recursive https://github.com/heiher/hev-socks5-tunnel.git app/src/main/cpp/hev-socks5-tunnel
+          git clone https://github.com/heiher/hev-socks5-tunnel.git app/src/main/cpp/hev-socks5-tunnel
           
-          # Remove the CLI main entry point
+          # Forcefully fetch all submodules (lwip, task-system, rbtree)
+          cd app/src/main/cpp/hev-socks5-tunnel
+          git submodule update --init --recursive
+          cd $GITHUB_WORKSPACE
+          
+          # Remove the CLI entry point
           rm -f app/src/main/cpp/hev-socks5-tunnel/src/hev-main.c
 
       - uses: actions/setup-java@v4
