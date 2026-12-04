@@ -11,14 +11,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       
-      - name: Clone dependencies & fetch submodules
+      - name: Clone dependencies
         run: |
           git clone https://github.com/heiher/hev-socks5-tunnel.git app/src/main/cpp/hev-socks5-tunnel
           
-          # Forcefully fetch all submodules (lwip, task-system, rbtree)
-          cd app/src/main/cpp/hev-socks5-tunnel
-          git submodule update --init --recursive
-          cd $GITHUB_WORKSPACE
+          # Explicitly clone the missing submodules so we don't rely on git submodule update
+          git clone https://github.com/heiher/hev-rbtree.git app/src/main/cpp/hev-socks5-tunnel/third-part/hev-rbtree
+          git clone https://github.com/heiher/hev-task-system.git app/src/main/cpp/hev-socks5-tunnel/third-part/hev-task-system
+          git clone https://github.com/lwip-tcpip/lwip.git app/src/main/cpp/hev-socks5-tunnel/third-part/lwip
+          git clone https://github.com/yaml/libyaml.git app/src/main/cpp/hev-socks5-tunnel/third-part/yaml
           
           # Remove the CLI entry point
           rm -f app/src/main/cpp/hev-socks5-tunnel/src/hev-main.c
