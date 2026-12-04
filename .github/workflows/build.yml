@@ -11,11 +11,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       
-      - name: Clone dependencies
+      - name: Clone dependencies & fix headers
         run: |
           git clone https://github.com/heiher/hev-socks5-tunnel.git app/src/main/cpp/hev-socks5-tunnel
           git clone https://github.com/heiher/hev-task-system.git app/src/main/cpp/hev-task-system
           git clone https://github.com/lwip-tcpip/lwip.git app/src/main/cpp/lwip
+          
+          # BRUTE FORCE: Copy the missing config file into lwip's own include folder
+          cp app/src/main/cpp/hev-socks5-tunnel/src/lwipopts.h app/src/main/cpp/lwip/src/include/
 
       - uses: actions/setup-java@v4
         with:
@@ -24,7 +27,6 @@ jobs:
           
       - name: Setup Android SDK & NDK
         run: |
-          # Accept licenses automatically instead of hanging on (y/N)
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;25.2.9519653" > /dev/null 2>&1
           
