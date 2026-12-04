@@ -16,6 +16,7 @@ jobs:
           git clone https://github.com/heiher/hev-socks5-tunnel.git app/src/main/cpp/hev-socks5-tunnel
           git clone https://github.com/heiher/hev-task-system.git app/src/main/cpp/hev-task-system
           git clone https://github.com/lwip-tcpip/lwip.git app/src/main/cpp/lwip
+          git clone https://github.com/yaml/libyaml.git app/src/main/cpp/libyaml
           
           # Copy our custom config directly into lwip's include folder
           cp app/src/main/cpp/lwipopts.h app/src/main/cpp/lwip/src/include/
