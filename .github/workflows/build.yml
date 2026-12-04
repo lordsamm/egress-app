@@ -13,12 +13,11 @@ jobs:
       
       - name: Clone dependencies
         run: |
-          git clone https://github.com/heiher/hev-socks5-tunnel.git app/src/main/cpp/hev-socks5-tunnel
+          # Force git to use HTTPS instead of SSH for submodules
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
           
-          # These are the ONLY submodules it needs. rbtree is inside task-system.
-          git clone https://github.com/heiher/hev-task-system.git app/src/main/cpp/hev-socks5-tunnel/third-part/hev-task-system
-          git clone https://github.com/lwip-tcpip/lwip.git app/src/main/cpp/hev-socks5-tunnel/third-part/lwip
-          git clone https://github.com/yaml/libyaml.git app/src/main/cpp/hev-socks5-tunnel/third-part/yaml
+          # Recursive clone now grabs rbtree, task-system, lwip, and yaml
+          git clone --recursive https://github.com/heiher/hev-socks5-tunnel.git app/src/main/cpp/hev-socks5-tunnel
           
           # Remove the CLI entry point
           rm -f app/src/main/cpp/hev-socks5-tunnel/src/hev-main.c
