@@ -20,6 +20,9 @@ jobs:
           
           # Copy our custom config directly into lwip's include folder
           cp app/src/main/cpp/lwipopts.h app/src/main/cpp/lwip/src/include/
+          
+          # PHYSICALLY DELETE THE CLI ENTRY POINT
+          rm app/src/main/cpp/hev-socks5-tunnel/src/hev-main.c
 
       - uses: actions/setup-java@v4
         with:
