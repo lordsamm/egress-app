@@ -4,36 +4,23 @@ project("egress")
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fPIC -O2 -D_GNU_SOURCE")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fPIC -O2")
 
-# 1. Compile lwip
-file(GLOB LWIP_SOURCES 
-    lwip/src/core/*.c 
-    lwip/src/core/ipv4/*.c
-    lwip/src/core/ipv6/*.c
-    lwip/src/netif/*.c
-)
-add_library(lwip STATIC ${LWIP_SOURCES})
-# hev-socks5-tunnel provides its own lwipopts.h
-target_include_directories(lwip PUBLIC 
-    lwip/src/include 
-    hev-socks5-tunnel/src
-)
+# 1. Compile hev-task-system (using its own CMakeLists.txt)
+add_subdirectory(hev-task-system)
 
-# 2. Compile hev-task-system
-file(GLOB HEV_TASK_SYSTEM_SOURCES hev-task-system/src/*.c)
-add_library(hev-task-system STATIC ${HEV_TASK_SYSTEM_SOURCES})
-target_include_directories(hev-task-system PUBLIC 
-    hev-task-system/include
-    hev-task-system/src
-)
+# 2. Compile lwip (using its own CMakeLists.txt)
+add_subdirectory(lwip)
+# hev-socks5-tunnel provides its own lwipopts.h config file
+target_include_directories(lwip PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/src)
 
-# 3. Compile hev-socks5-tunnel
+# 3. Compile hev-socks5-tunnel (excluding main.c so we don't get a duplicate entry point)
 file(GLOB HEV_SOCKS5_SOURCES hev-socks5-tunnel/src/*.c)
-# Exclude the CLI entry point
 list(FILTER HEV_SOCKS5_SOURCES EXCLUDE REGEX ".*/main\\\\.c$")
 
 add_library(hev-socks5-tunnel STATIC ${HEV_SOCKS5_SOURCES})
 target_include_directories(hev-socks5-tunnel PUBLIC 
     hev-socks5-tunnel/src
+    hev-task-system/include
+    hev-task-system/src
 )
 target_link_libraries(hev-socks5-tunnel hev-task-system lwip)
 
