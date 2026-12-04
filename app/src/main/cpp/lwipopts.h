@@ -31,7 +31,7 @@
 #define LWIP_COMPAT_SOCKETS 0
 #define LWIP_POSIX_SOCKETS_IO_NAMES 0
 
-# THE FIX:
+// GSO settings
 #define LWIP_GSO 1
 #define LWIP_TCP_GSO 1
 #define LWIP_UDP_GSO 1
