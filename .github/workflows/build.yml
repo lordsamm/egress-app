@@ -16,6 +16,9 @@ jobs:
           git config --global url."https://github.com/".insteadOf "git@github.com:"
           git clone --recursive https://github.com/heiher/hev-socks5-tunnel.git app/src/main/cpp/hev-socks5-tunnel
           rm -f app/src/main/cpp/hev-socks5-tunnel/src/hev-main.c
+          
+          # BRUTE FORCE PATCH: Inject gso_size directly into struct pbuf
+          sed -i '/struct pbuf {/a \  u16_t gso_size;' app/src/main/cpp/hev-socks5-tunnel/third-part/lwip/src/include/lwip/pbuf.h
 
       - uses: actions/setup-java@v4
         with:
