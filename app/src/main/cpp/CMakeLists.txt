@@ -4,25 +4,54 @@ project("egress")
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fPIC -O2 -Wno-macro-redefined")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fPIC -O2")
 
-# 1. Find EVERY folder that has a .h file and add it to the include path
-file(GLOB_RECURSE ALL_HEADERS "hev-socks5-tunnel/*.h")
-foreach(header ${ALL_HEADERS})
-    get_filename_component(dir ${header} DIRECTORY)
-    include_directories(${dir})
-endforeach()
+# EXPLICIT include paths. No globbing.
+include_directories(
+    ${CMAKE_CURRENT_SOURCE_DIR} # For lwipopts.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/src/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/src/misc
+    ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/src/core
+    ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/third-part/lwip/src/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/third-part/yaml/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/third-part/hev-task-system/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/third-part/hev-task-system/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/third-part/hev-rbtree/src
+)
 
-# 2. Grab EVERY .c file in the entire repo
-file(GLOB_RECURSE ALL_SOURCES "hev-socks5-tunnel/*.c")
+# 1. Tunnel sources
+file(GLOB HEV_SOCKS5_SOURCES 
+    hev-socks5-tunnel/src/*.c
+    hev-socks5-tunnel/src/core/*.c
+    hev-socks5-tunnel/src/misc/*.c
+)
+list(FILTER HEV_SOCKS5_SOURCES EXCLUDE REGEX ".*/hev-main\\\\.c$")
 
-# 3. Filter out the tests, demos, and the CLI main entry point
-list(FILTER ALL_SOURCES EXCLUDE REGEX ".*/tests/.*")
-list(FILTER ALL_SOURCES EXCLUDE REGEX ".*/test/.*")
-list(FILTER ALL_SOURCES EXCLUDE REGEX ".*/demo/.*")
-list(FILTER ALL_SOURCES EXCLUDE REGEX ".*/hev-main\\\\.c$")
+# 2. Task system sources
+file(GLOB HEV_TASK_SYSTEM_SOURCES 
+    hev-socks5-tunnel/third-part/hev-task-system/src/*.c
+    hev-socks5-tunnel/third-part/hev-task-system/src/*/*.c
+)
 
-# 4. Build the core library with exactly what is left
-add_library(hev-core STATIC ${ALL_SOURCES})
+# 3. Rbtree sources
+file(GLOB HEV_RBTREE_SOURCES hev-socks5-tunnel/third-part/hev-rbtree/src/*.c)
 
-# 5. Build JNI
+# 4. lwip sources
+file(GLOB_RECURSE LWIP_SOURCES 
+    hev-socks5-tunnel/third-part/lwip/src/core/*.c
+    hev-socks5-tunnel/third-part/lwip/src/netif/*.c
+    hev-socks5-tunnel/third-part/lwip/src/api/*.c
+)
+
+# 5. yaml sources
+file(GLOB YAML_SOURCES hev-socks5-tunnel/third-part/yaml/src/*.c)
+
+add_library(hev-core STATIC
+    ${HEV_SOCKS5_SOURCES}
+    ${HEV_TASK_SYSTEM_SOURCES}
+    ${HEV_RBTREE_SOURCES}
+    ${LWIP_SOURCES}
+    ${YAML_SOURCES}
+)
+
 add_library(egress-jni SHARED egress-jni.cpp)
 target_link_libraries(egress-jni hev-core log)
