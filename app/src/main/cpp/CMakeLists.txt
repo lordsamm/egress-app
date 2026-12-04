@@ -16,8 +16,6 @@ include_directories(
     ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/third-part/hev-task-system/include
     ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/third-part/hev-task-system/src
     ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/third-part/hev-task-system/src/misc
-    ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/third-part/hev-rbtree/include
-    ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/third-part/hev-rbtree/src
 )
 
 # 1. Tunnel sources
@@ -28,31 +26,25 @@ file(GLOB HEV_SOCKS5_SOURCES
 )
 list(FILTER HEV_SOCKS5_SOURCES EXCLUDE REGEX ".*/hev-main\\\\.c$")
 
-# 2. Task system sources
+# 2. Task system sources (which includes the rbtree code)
 file(GLOB HEV_TASK_SYSTEM_SOURCES 
     hev-socks5-tunnel/third-part/hev-task-system/src/*.c
     hev-socks5-tunnel/third-part/hev-task-system/src/*/*.c
 )
 
-# 3. Rbtree sources
-file(GLOB HEV_RBTREE_SOURCES 
-    hev-socks5-tunnel/third-part/hev-rbtree/src/*.c
-)
-
-# 4. lwip sources
+# 3. lwip sources
 file(GLOB_RECURSE LWIP_SOURCES 
     hev-socks5-tunnel/third-part/lwip/src/core/*.c
     hev-socks5-tunnel/third-part/lwip/src/netif/*.c
     hev-socks5-tunnel/third-part/lwip/src/api/*.c
 )
 
-# 5. yaml sources
+# 4. yaml sources
 file(GLOB YAML_SOURCES hev-socks5-tunnel/third-part/yaml/src/*.c)
 
 add_library(hev-core STATIC
     ${HEV_SOCKS5_SOURCES}
     ${HEV_TASK_SYSTEM_SOURCES}
-    ${HEV_RBTREE_SOURCES}
     ${LWIP_SOURCES}
     ${YAML_SOURCES}
 )
