@@ -7,6 +7,7 @@ import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.util.Log
+import com.he.egress.MainActivity
 import kotlinx.coroutines.*
 import java.io.File
 
@@ -70,9 +71,7 @@ class EgressVpnService : VpnService() {
                 )
             )
         
-        // We deny the app itself from routing so it doesn't loop
         builder.addDisallowedApplication(packageName)
-
         vpnInterface = builder.establish()
 
         if (vpnInterface == null) {
@@ -81,7 +80,6 @@ class EgressVpnService : VpnService() {
             return
         }
 
-        // Write the YAML config for hev-socks5-tunnel
         val configFile = File(cacheDir, "socks5.yml")
         configFile.writeText("""
             tunnel:
