@@ -4,19 +4,21 @@ project("egress")
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fPIC -O2 -Wno-macro-redefined")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fPIC -O2")
 
-# EXPLICIT include paths. No globbing.
+# Explicitly list EVERY folder that might contain a header
 include_directories(
-    ${CMAKE_CURRENT_SOURCE_DIR} # For lwipopts.h
+    ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/src
     ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/src/include
     ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/src/misc
-    ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/src/core/src
     ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/src/core
+    ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/src/core/src
     ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/third-part/lwip/src/include
     ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/third-part/yaml/include
     ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/third-part/hev-task-system/include
     ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/third-part/hev-task-system/src
-    ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/third-part/hev-rbtree/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/third-part/hev-task-system/src/misc
+    ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/third-part/hev-task-system/src/lib
+    ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/third-part/hev-task-system/src/kern
 )
 
 # 1. Tunnel sources
@@ -33,23 +35,19 @@ file(GLOB HEV_TASK_SYSTEM_SOURCES
     hev-socks5-tunnel/third-part/hev-task-system/src/*/*.c
 )
 
-# 3. Rbtree sources
-file(GLOB HEV_RBTREE_SOURCES hev-socks5-tunnel/third-part/hev-rbtree/src/*.c)
-
-# 4. lwip sources
+# 3. lwip sources
 file(GLOB_RECURSE LWIP_SOURCES 
     hev-socks5-tunnel/third-part/lwip/src/core/*.c
     hev-socks5-tunnel/third-part/lwip/src/netif/*.c
     hev-socks5-tunnel/third-part/lwip/src/api/*.c
 )
 
-# 5. yaml sources
+# 4. yaml sources
 file(GLOB YAML_SOURCES hev-socks5-tunnel/third-part/yaml/src/*.c)
 
 add_library(hev-core STATIC
     ${HEV_SOCKS5_SOURCES}
     ${HEV_TASK_SYSTEM_SOURCES}
-    ${HEV_RBTREE_SOURCES}
     ${LWIP_SOURCES}
     ${YAML_SOURCES}
 )
