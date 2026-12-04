@@ -11,43 +11,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       
-      - name: Clone dependencies & provide lwip headers
+      - name: Clone dependencies
         run: |
           git clone https://github.com/heiher/hev-socks5-tunnel.git app/src/main/cpp/hev-socks5-tunnel
           git clone https://github.com/heiher/hev-task-system.git app/src/main/cpp/hev-task-system
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
           
-          mkdir -p app/src/main/cpp/arch
+      - name: Setup Android SDK & NDK
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;25.2.9519653" > /dev/null 2>&1
           
-          cat > app/src/main/cpp/lwipopts.h << 'EOF'
-#define NO_SYS 1
-#define LWIP_SOCKET 0
-#define LWIP_NETCONN 0
-#define MEM_ALIGNMENT 4
-#define MEM_SIZE 16384
-#define TCP_MSS 1460
-#define TCP_WND (64 * TCP_MSS)
-#define TCP_SND_BUF (64 * TCP_MSS)
-#define TCP_SND_QUEUELEN (16 * TCP_SND_BUF / TCP_MSS)
-#define LWIP_TCP 1
-#define LWIP_UDP 1
-#define LWIP_DNS 1
-#define LWIP_RAW 1
-#define LWIP_IPV4 1
-#define LWIP_IPV6 0
-#define LWIP_ARP 0
-#define LWIP_ETHERNET 0
-#define LWIP_ICMP 1
-#define LWIP_DHCP 0
-#define LWIP_TCP_KEEPALIVE 1
-#define LWIP_NETIF_TX_SINGLE_PBUF 1
-#define LWIP_CHKSUM_ALGORITHM 3
-#define LWIP_CHECKSUM_CTRL_PER_NETIF 1
-#define LWIP_WND_SCALE 1
-#define TCP_RCV_SCALE 2
-#define LWIP_TCP_TIMESTAMPS 1
-#define LWIP_STATS 0
-#define LWIP_DEBUG 0
-#define LWIP_NOASSERT 1
-#define LWIP_NOUNIXSOCKETS 1
-#define LWIP_COMPAT_SOCKETS 0
-#define LWIP_POSIX_SOCKETS_IO_NAMES 0
+      - name: generate gradle wrapper
+        run: gradle wrapper --gradle-version 8.7
+        
+      - name: build debug
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        
+      - uses: actions/upload-artifact@v4
+        with:
+          name: egress-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
