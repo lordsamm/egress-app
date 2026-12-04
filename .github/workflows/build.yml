@@ -11,11 +11,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       
-      - name: Clone hev-socks5-tunnel
+      - name: Clone dependencies
         run: |
           git clone https://github.com/heiher/hev-socks5-tunnel.git app/src/main/cpp/hev-socks5-tunnel
-          cd app/src/main/cpp/hev-socks5-tunnel
-          git submodule update --init --recursive
+          git clone https://github.com/heiher/hev-task-system.git app/src/main/cpp/hev-task-system
+          git clone https://github.com/lwip-tcpip/lwip.git app/src/main/cpp/lwip
 
       - uses: actions/setup-java@v4
         with:
