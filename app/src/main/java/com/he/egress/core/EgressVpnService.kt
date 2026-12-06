@@ -25,8 +25,8 @@ class EgressVpnService : VpnService() {
         }
     }
 
-    private external fun StartBox(configJSON: String, logPath: String): Int
-    private external fun StopBox(): Int
+    private external fun StartTun2Socks(tunFd: Int, proxyUrl: String, logPath: String): Int
+    private external fun StopTun2Socks(): Int
 
     private var isRunning = false
     private var vpnInterface: ParcelFileDescriptor? = null
@@ -105,23 +105,23 @@ class EgressVpnService : VpnService() {
         currentFd = fd
         log("K: tun fd=$fd")
 
-        val configJSON = try {
-            SingBoxConfig.build(profile, fd)
+        val proxyUrl = try {
+            SingBoxConfig.buildProxyUrl(profile)
         } catch (e: Exception) {
-            log("K: config gen failed: ${e.message}")
+            log("K: url build failed: ${e.message}")
             closeFd()
             fail()
             return
         }
-        log("K: config=$configJSON")
+        log("K: proxyUrl=$proxyUrl")
 
         val logPath = File(filesDir, "egress.log").absolutePath
-        log("K: calling StartBox")
-        val result = try { StartBox(configJSON, logPath) } catch (e: Throwable) {
-            log("K: StartBox threw: ${e.javaClass.simpleName}: ${e.message}")
+        log("K: calling StartTun2Socks fd=$fd")
+        val result = try { StartTun2Socks(fd, proxyUrl, logPath) } catch (e: Throwable) {
+            log("K: StartTun2Socks threw: ${e.javaClass.simpleName}: ${e.message}")
             -98
         }
-        log("K: StartBox returned $result")
+        log("K: StartTun2Socks returned $result")
 
         if (result != 0) {
             closeFd()
@@ -159,7 +159,7 @@ class EgressVpnService : VpnService() {
             // StopBox will close the fd internally; mark ours as invalid first
             // so we don't double-close on the next line
             currentFd = -1
-            try { StopBox() } catch (_: Exception) {}
+            try { StopTun2Socks() } catch (_: Exception) {}
         }
         isRunning = false
         closeFd()
