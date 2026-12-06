@@ -44,9 +44,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             mockAppGranted = MockLocationArmer.isSelectedAsMockApp(app)
         )
 
+        // SESSION GUARD: Watch the proxy tunnel state
         viewModelScope.launch {
             TunnelState.state.collect { proxyState ->
                 _ui.value = _ui.value.copy(proxy = proxyState)
+
+                // If the proxy drops while location is armed, kill the location.
+                // We never leave the user with a real IP and a fake GPS.
+                if ((proxyState == ProxyState.ERROR || proxyState == ProxyState.OFFLINE) 
+                    && (_ui.value.location == LocationState.ARMED || _ui.value.location == LocationState.ARMING)) {
+                    MockLocationArmer.disarm(getApplication())
+                    _ui.value = _ui.value.copy(
+                        location = LocationState.IDLE,
+                        proxyError = "Proxy dropped. GPS disarmed to prevent IP/Location mismatch."
+                    )
+                }
             }
         }
     }
@@ -81,12 +93,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _ui.value = _ui.value.copy(profiles = list, activeProfile = active)
     }
 
-    // ─── tunnel ─────────────────────────────────────────────────
     fun toggleProxy() {
         when (_ui.value.proxy) {
             ProxyState.CONNECTED, ProxyState.CONNECTING -> stopProxy()
             ProxyState.ERROR -> {
-                // clean up any stuck vpn before retrying
                 stopProxy()
                 viewModelScope.launch {
                     kotlinx.coroutines.delay(300)
@@ -150,7 +160,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _ui.value = _ui.value.copy(vpnPrepareIntent = null)
     }
 
-    // ─── location ───────────────────────────────────────────────
     fun toggleLocation() {
         val app = getApplication<Application>()
         val p = _ui.value.activeProfile ?: return
