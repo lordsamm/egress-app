@@ -85,6 +85,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleProxy() {
         when (_ui.value.proxy) {
             ProxyState.CONNECTED, ProxyState.CONNECTING -> stopProxy()
+            ProxyState.ERROR -> {
+                // clean up any stuck vpn before retrying
+                stopProxy()
+                viewModelScope.launch {
+                    kotlinx.coroutines.delay(300)
+                    requestProxyStart()
+                }
+            }
             else -> requestProxyStart()
         }
     }

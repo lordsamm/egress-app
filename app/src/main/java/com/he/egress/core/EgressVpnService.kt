@@ -25,12 +25,12 @@ class EgressVpnService : VpnService() {
         }
     }
 
-    // matches the C preamble exports in go-wrapper/main.go
     private external fun StartBox(configJSON: String, logPath: String): Int
     private external fun StopBox(): Int
 
     private var isRunning = false
     private var vpnInterface: ParcelFileDescriptor? = null
+    private var currentFd: Int = -1
 
     private fun log(msg: String) {
         try {
@@ -41,6 +41,7 @@ class EgressVpnService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                log("K: ACTION_STOP received")
                 stopTunnel()
                 return START_NOT_STICKY
             }
@@ -71,6 +72,8 @@ class EgressVpnService : VpnService() {
             log("K: app allowlist empty"); fail(); return
         }
 
+        // allowlist-only. no addDisallowedApplication. our own app isn't in the
+        // allowlist so its socket calls (to the proxy server) go direct.
         val builder = Builder()
             .setSession("egress")
             .setMtu(1500)
@@ -85,44 +88,67 @@ class EgressVpnService : VpnService() {
                 )
             )
 
-        builder.addDisallowedApplication(packageName)
         for (pkg in profile.appAllowlist) {
-            try { builder.addAllowedApplication(pkg); log("K: allow $pkg") }
-            catch (e: Exception) { log("K: skip $pkg ${e.message}") }
+            try {
+                builder.addAllowedApplication(pkg)
+                log("K: allow $pkg")
+            } catch (e: Exception) {
+                log("K: skip $pkg ${e.message}")
+            }
         }
 
         val pfd = try { builder.establish() } catch (e: Exception) {
             log("K: establish exception: ${e.message}"); null
         }
         if (pfd == null) { log("K: establish returned null"); fail(); return }
-        vpnInterface = pfd
 
         val fd = pfd.detachFd()
+        vpnInterface = null
+        currentFd = fd
         log("K: tun fd=$fd")
 
         val configJSON = try {
             SingBoxConfig.build(profile, fd)
         } catch (e: Exception) {
-            log("K: config gen failed: ${e.message}"); fail(); return
+            log("K: config gen failed: ${e.message}")
+            closeFd()
+            fail()
+            return
         }
         log("K: config=$configJSON")
 
         val logPath = File(filesDir, "egress.log").absolutePath
-        log("K: calling StartBox (log=$logPath)")
+        log("K: calling StartBox")
         val result = try { StartBox(configJSON, logPath) } catch (e: Throwable) {
             log("K: StartBox threw: ${e.javaClass.simpleName}: ${e.message}")
             -98
         }
         log("K: StartBox returned $result")
-        if (result != 0) { fail(); return }
+
+        if (result != 0) {
+            closeFd()
+            log("K: closed fd, tearing down")
+            fail()
+            return
+        }
 
         isRunning = true
         TunnelState.set(ProxyState.CONNECTED)
         log("K: tunnel UP")
     }
 
+    private fun closeFd() {
+        if (currentFd >= 0) {
+            try { android.system.Os.close(currentFd) } catch (_: Exception) {}
+            currentFd = -1
+        }
+        try { vpnInterface?.close() } catch (_: Exception) {}
+        vpnInterface = null
+    }
+
     private fun fail() {
         TunnelState.set(ProxyState.ERROR)
+        closeFd()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -131,14 +157,14 @@ class EgressVpnService : VpnService() {
         log("K: stopTunnel")
         if (isRunning) runCatching { StopBox() }
         isRunning = false
-        runCatching { vpnInterface?.close() }
-        vpnInterface = null
+        closeFd()
         TunnelState.set(ProxyState.OFFLINE)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
+        log("K: onDestroy")
         stopTunnel()
         super.onDestroy()
     }
