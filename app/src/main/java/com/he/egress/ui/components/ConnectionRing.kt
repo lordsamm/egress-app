@@ -24,9 +24,10 @@ import com.he.egress.ui.theme.C
 import com.he.egress.vm.LocationState
 import com.he.egress.vm.ProxyState
 
-private enum class Combined { OFFLINE, PARTIAL, CONNECTING, READY, ERROR }
+private enum class Combined { OFFLINE, PARTIAL, CONNECTING, READY, KILLED, ERROR }
 
 private fun combine(proxy: ProxyState, loc: LocationState): Combined {
+    if (proxy == ProxyState.KILLED) return Combined.KILLED
     if (proxy == ProxyState.ERROR || loc == LocationState.ERROR) return Combined.ERROR
     if (proxy == ProxyState.CONNECTING || loc == LocationState.ARMING) return Combined.CONNECTING
     val p = proxy == ProxyState.CONNECTED
@@ -42,6 +43,7 @@ private fun Combined.color(): Color = when (this) {
     Combined.READY -> C.Success
     Combined.PARTIAL -> C.Cyan
     Combined.CONNECTING -> C.Warn
+    Combined.KILLED -> C.Error
     Combined.ERROR -> C.Error
     Combined.OFFLINE -> C.TextLo
 }
@@ -50,6 +52,7 @@ private fun Combined.label(): String = when (this) {
     Combined.READY -> "armored"
     Combined.PARTIAL -> "partial"
     Combined.CONNECTING -> "linking"
+    Combined.KILLED -> "killed"
     Combined.ERROR -> "broken"
     Combined.OFFLINE -> "offline"
 }
@@ -58,61 +61,27 @@ private fun Combined.label(): String = when (this) {
 fun ConnectionRing(proxy: ProxyState, loc: LocationState, onTap: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     val inf = rememberInfiniteTransition()
-    val pulse by inf.animateFloat(
-        0.85f, 1f,
-        infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse)
-    )
-    val sweep by inf.animateFloat(
-        0f, 360f,
-        infiniteRepeatable(tween(6000, easing = LinearEasing))
-    )
-    val spin by inf.animateFloat(
-        0f, 360f,
-        infiniteRepeatable(tween(1400, easing = LinearEasing))
-    )
+    val pulse by inf.animateFloat(0.85f, 1f, infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse))
+    val sweep by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(6000, easing = LinearEasing)))
+    val spin by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing)))
+    
     val combined = combine(proxy, loc)
     val color = combined.color()
 
-    Box(
-        Modifier
-            .size(280.dp)
-            .clickable {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                onTap()
-            },
-        contentAlignment = Alignment.Center
-    ) {
+    Box(Modifier.size(280.dp).clickable { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onTap() }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val r = size.minDimension / 2 - 24.dp.toPx()
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(color.copy(alpha = 0.35f * pulse), Color.Transparent),
-                    center = center, radius = r + 40.dp.toPx()
-                ),
-                radius = r + 40.dp.toPx()
-            )
+            drawCircle(brush = Brush.radialGradient(listOf(color.copy(alpha = 0.35f * pulse), Color.Transparent), center = center, radius = r + 40.dp.toPx()), radius = r + 40.dp.toPx())
             drawCircle(color = color.copy(alpha = 0.12f), radius = r, style = Stroke(width = 12.dp.toPx()))
             val startAngle = if (combined == Combined.CONNECTING) spin else sweep
             val sweepAngle = if (combined == Combined.READY) 360f else 180f
-            drawArc(
-                brush = Brush.sweepGradient(listOf(color, color.copy(alpha = 0.25f), color)),
-                startAngle = startAngle,
-                sweepAngle = sweepAngle,
-                useCenter = false,
-                topLeft = Offset(center.x - r, center.y - r),
-                size = Size(r * 2, r * 2),
-                style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round)
-            )
+            drawArc(brush = Brush.sweepGradient(listOf(color, color.copy(alpha = 0.25f), color)), startAngle = startAngle, sweepAngle = sweepAngle, useCenter = false, topLeft = Offset(center.x - r, center.y - r), size = Size(r * 2, r * 2), style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round))
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                combined.label().uppercase(),
-                style = MaterialTheme.typography.headlineMedium,
-                color = color, fontWeight = FontWeight.Black
-            )
+            Text(combined.label().uppercase(), style = MaterialTheme.typography.headlineMedium, color = color, fontWeight = FontWeight.Black)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                DotChip("proxy", proxy == ProxyState.CONNECTED, proxy == ProxyState.CONNECTING)
+                DotChip("proxy", proxy == ProxyState.CONNECTED || proxy == ProxyState.KILLED, proxy == ProxyState.CONNECTING)
                 DotChip("location", loc == LocationState.ARMED, loc == LocationState.ARMING)
             }
         }
@@ -121,15 +90,9 @@ fun ConnectionRing(proxy: ProxyState, loc: LocationState, onTap: () -> Unit) {
 
 @Composable
 private fun DotChip(label: String, on: Boolean, busy: Boolean) {
-    val c = when {
-        busy -> C.Warn
-        on -> C.Success
-        else -> C.TextLo
-    }
+    val c = when { busy -> C.Warn; on -> C.Success; else -> C.TextLo }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Canvas(Modifier.size(7.dp)) {
-            drawCircle(c, radius = size.minDimension / 2)
-        }
+        Canvas(Modifier.size(7.dp)) { drawCircle(c, radius = size.minDimension / 2) }
         Spacer(Modifier.width(6.dp))
         Text(label, color = c, style = MaterialTheme.typography.labelSmall)
     }

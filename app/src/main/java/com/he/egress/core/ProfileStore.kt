@@ -28,6 +28,10 @@ class ProfileStore(context: Context) {
         get() = prefs.getString("active", null)
         set(v) = prefs.edit().putString("active", v).apply()
 
+    var isKilled: Boolean
+        get() = prefs.getBoolean("isKilled", false)
+        set(v) = prefs.edit().putBoolean("isKilled", v).apply()
+
     fun loadAll(): List<IdentityProfile> {
         val raw = prefs.getString("profiles", null) ?: return emptyList()
         return runCatching { gson.fromJson<List<IdentityProfile>>(raw, listType) }
