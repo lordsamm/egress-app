@@ -29,23 +29,7 @@ jobs:
       - name: generate gradle wrapper
         run: gradle wrapper --gradle-version 8.7
         
-      - name: build C archive only
-        run: ./gradlew assembleDebug --no-daemon --stacktrace -x externalNativeBuildDebug || true
-        
-      - name: inspect symbols in libhev-core.a
-        run: |
-          ARCHIVE=$(find app/build -name "libhev-core.a" 2>/dev/null | head -1)
-          if [ -z "$ARCHIVE" ]; then
-            echo "=== libhev-core.a was NOT built. This is the real problem. ==="
-            exit 1
-          fi
-          echo "=== Archive: $ARCHIVE ==="
-          NM=$ANDROID_HOME/ndk/25.2.9519653/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm
-          $NM "$ARCHIVE" 2>/dev/null | grep -i hev_socks5_tunnel || echo "=== NO hev_socks5_tunnel symbols found in archive ==="
-          echo "=== Full hev-main symbols ==="
-          $NM "$ARCHIVE" 2>/dev/null | grep -i "hev-main" || true
-
-      - name: build APK
+      - name: build debug
         run: ./gradlew assembleDebug --no-daemon --stacktrace
         
       - uses: actions/upload-artifact@v4
