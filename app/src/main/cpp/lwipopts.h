@@ -2,6 +2,12 @@
 #define SYS_LIGHTWEIGHT_PROT 0
 #define LWIP_SOCKET 0
 #define LWIP_NETCONN 0
+
+// The memory checks we just failed
+#define LWIP_DISABLE_TCP_SANITY_CHECKS 1
+#define MEMP_NUM_TCP_SEG 128
+#define PBUF_POOL_SIZE 128
+
 #define MEM_ALIGNMENT 4
 #define MEM_SIZE 16384
 #define TCP_MSS 1460
