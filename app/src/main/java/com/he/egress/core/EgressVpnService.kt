@@ -72,8 +72,6 @@ class EgressVpnService : VpnService() {
             log("K: app allowlist empty"); fail(); return
         }
 
-        // allowlist-only. no addDisallowedApplication. our own app isn't in the
-        // allowlist so its socket calls (to the proxy server) go direct.
         val builder = Builder()
             .setSession("egress")
             .setMtu(1500)
@@ -138,9 +136,11 @@ class EgressVpnService : VpnService() {
     }
 
     private fun closeFd() {
-        if (currentFd >= 0) {
-            try { android.system.Os.close(currentFd) } catch (_: Exception) {}
-            currentFd = -1
+        val fd = currentFd
+        currentFd = -1
+        if (fd >= 0) {
+            // adoptFd wraps the raw int back into a PFD and closes it properly
+            try { ParcelFileDescriptor.adoptFd(fd).close() } catch (_: Exception) {}
         }
         try { vpnInterface?.close() } catch (_: Exception) {}
         vpnInterface = null
@@ -155,7 +155,12 @@ class EgressVpnService : VpnService() {
 
     private fun stopTunnel() {
         log("K: stopTunnel")
-        if (isRunning) runCatching { StopBox() }
+        if (isRunning) {
+            // StopBox will close the fd internally; mark ours as invalid first
+            // so we don't double-close on the next line
+            currentFd = -1
+            try { StopBox() } catch (_: Exception) {}
+        }
         isRunning = false
         closeFd()
         TunnelState.set(ProxyState.OFFLINE)
