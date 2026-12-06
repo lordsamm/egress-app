@@ -15,6 +15,17 @@ jobs:
         run: |
           git config --global url."https://github.com/".insteadOf "git@github.com:"
           git clone --recursive https://github.com/heiher/hev-socks5-tunnel.git app/src/main/cpp/hev-socks5-tunnel
+          
+          # VERIFY: is gso_size already in pbuf.h from the fork?
+          PBUF="app/src/main/cpp/hev-socks5-tunnel/third-part/lwip/src/include/lwip/pbuf.h"
+          echo "=== pbuf.h before patch ==="
+          grep -n "gso_size" "$PBUF" || echo "NOT FOUND - injecting now"
+          
+          # INJECT: force gso_size into struct pbuf
+          sed -i '/^struct pbuf {/a \  u16_t gso_size;' "$PBUF"
+          
+          echo "=== pbuf.h after patch ==="
+          grep -n "gso_size" "$PBUF" || echo "STILL MISSING - pattern mismatch"
 
       - uses: actions/setup-java@v4
         with:
