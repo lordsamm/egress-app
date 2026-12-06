@@ -1,7 +1,6 @@
 cmake_minimum_required(VERSION 3.18.1)
 project("egress")
 
-# Add the missing YAML version macros along with the others
 add_compile_definitions(
     LWIP_GSO=1 LWIP_TCP_GSO=1 LWIP_UDP_GSO=1 
     CONFIG_SCHED_CLOCK=1 
@@ -32,13 +31,12 @@ include_directories(
     ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/third-part/hev-task-system/src/arch/arm
 )
 
-# 1. Tunnel sources
+# 1. Tunnel sources (Restored hev-main.c)
 file(GLOB HEV_SOCKS5_SOURCES 
     hev-socks5-tunnel/src/*.c
     hev-socks5-tunnel/src/core/*.c
     hev-socks5-tunnel/src/misc/*.c
 )
-list(FILTER HEV_SOCKS5_SOURCES EXCLUDE REGEX ".*/hev-main\\\\.c$")
 
 # 2. Task system sources
 file(GLOB HEV_TASK_SYSTEM_SOURCES 
