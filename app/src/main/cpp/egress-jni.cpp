@@ -6,8 +6,8 @@
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
-// Forward declaration of the hev-socks5-tunnel main function (fixed name)
-extern "C" int hev_socks5_tunnel_main(const char *config_path, int tun_fd);
+// THIS is the correct function name inside hev-main.c
+extern "C" int hev_socks5_tunnel_main_from_file(const char *config_path, int tun_fd);
 
 extern "C" JNIEXPORT jint JNICALL
 Java_com_he_egress_core_EgressVpnService_startTunnel(
@@ -19,8 +19,8 @@ Java_com_he_egress_core_EgressVpnService_startTunnel(
     const char *nativeString = env->GetStringUTFChars(config_path, 0);
     LOGI("Starting tunnel with config: %s, tun_fd: %d", nativeString, tun_fd);
     
-    // This function blocks until the tunnel stops
-    int ret = hev_socks5_tunnel_main(nativeString, tun_fd);
+    // Calling the correct function
+    int ret = hev_socks5_tunnel_main_from_file(nativeString, tun_fd);
     
     env->ReleaseStringUTFChars(config_path, nativeString);
     LOGI("Tunnel stopped with code: %d", ret);
