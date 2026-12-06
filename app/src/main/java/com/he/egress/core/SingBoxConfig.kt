@@ -10,13 +10,11 @@ object SingBoxConfig {
 
         val root = JsonObject()
 
-        // log
         val log = JsonObject()
-        log.addProperty("level", "warn")
+        log.addProperty("level", "debug")
         log.addProperty("timestamp", true)
         root.add("log", log)
 
-        // DNS through proxy
         val dns = JsonObject()
         val servers = JsonArray()
         val dnsServer = JsonObject()
@@ -28,7 +26,6 @@ object SingBoxConfig {
         dns.addProperty("final", "proxy-dns")
         root.add("dns", dns)
 
-        // inbounds — TUN with fd from VpnService
         val inbounds = JsonArray()
         val tun = JsonObject()
         tun.addProperty("type", "tun")
@@ -43,18 +40,21 @@ object SingBoxConfig {
         inbounds.add(tun)
         root.add("inbounds", inbounds)
 
-        // outbounds — SOCKS5 to user's residential proxy
         val outbounds = JsonArray()
-        val socks = JsonObject()
-        socks.addProperty("type", "socks")
-        socks.addProperty("tag", "proxy")
-        socks.addProperty("server", proxy.host)
-        socks.addProperty("server_port", proxy.port)
-        if (proxy.hasAuth) {
-            socks.addProperty("username", proxy.username)
-            socks.addProperty("password", proxy.password)
+        val proxyOut = JsonObject()
+        if (proxy.type == ProxyType.HTTP) {
+            proxyOut.addProperty("type", "http")
+        } else {
+            proxyOut.addProperty("type", "socks")
         }
-        outbounds.add(socks)
+        proxyOut.addProperty("tag", "proxy")
+        proxyOut.addProperty("server", proxy.host)
+        proxyOut.addProperty("server_port", proxy.port)
+        if (proxy.hasAuth) {
+            proxyOut.addProperty("username", proxy.username)
+            proxyOut.addProperty("password", proxy.password)
+        }
+        outbounds.add(proxyOut)
 
         val direct = JsonObject()
         direct.addProperty("type", "direct")
@@ -62,7 +62,6 @@ object SingBoxConfig {
         outbounds.add(direct)
         root.add("outbounds", outbounds)
 
-        // route — everything through proxy
         val route = JsonObject()
         route.addProperty("final", "proxy")
         route.addProperty("auto_detect_interface", true)

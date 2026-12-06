@@ -8,6 +8,7 @@ import android.os.ParcelFileDescriptor
 import android.util.Log
 import com.he.egress.MainActivity
 import com.he.egress.vm.ProxyState
+import java.io.File
 
 class EgressVpnService : VpnService() {
 
@@ -24,11 +25,18 @@ class EgressVpnService : VpnService() {
         }
     }
 
-    private external fun StartBox(configJSON: String): Int
+    // matches the C preamble exports in go-wrapper/main.go
+    private external fun StartBox(configJSON: String, logPath: String): Int
     private external fun StopBox(): Int
 
     private var isRunning = false
     private var vpnInterface: ParcelFileDescriptor? = null
+
+    private fun log(msg: String) {
+        try {
+            File(filesDir, "egress.log").appendText("[${System.currentTimeMillis()}] $msg\n")
+        } catch (_: Exception) { }
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -38,7 +46,7 @@ class EgressVpnService : VpnService() {
             }
             ACTION_START -> {
                 val profileId = intent.getStringExtra(EXTRA_PROFILE_ID)
-                    ?: return START_NOT_STICKY
+                    ?: run { log("K: missing profileId"); return START_NOT_STICKY }
                 createNotificationChannel()
                 startForeground(NOTIF_ID, buildNotification())
                 setupTunnel(profileId)
@@ -48,23 +56,19 @@ class EgressVpnService : VpnService() {
     }
 
     private fun setupTunnel(profileId: String) {
+        log("K: setupTunnel start")
         if (isRunning) stopTunnel()
         TunnelState.set(ProxyState.CONNECTING)
 
         val store = ProfileStore(this)
         val profile = store.loadAll().firstOrNull { it.id == profileId }
         if (profile == null || !profile.hasProxy) {
-            Log.e(TAG, "profile missing or has no proxy")
-            fail(); return
+            log("K: profile missing or has no proxy"); fail(); return
         }
-        val proxy = profile.proxy!!
-        if (proxy.type != ProxyType.SOCKS5) {
-            Log.e(TAG, "only SOCKS5 is supported in this build")
-            fail(); return
-        }
+        log("K: profile=${profile.name} allowlist=${profile.appAllowlist.size}")
+
         if (profile.appAllowlist.isEmpty()) {
-            Log.e(TAG, "app allowlist is empty — refusing to start")
-            fail(); return
+            log("K: app allowlist empty"); fail(); return
         }
 
         val builder = Builder()
@@ -83,35 +87,38 @@ class EgressVpnService : VpnService() {
 
         builder.addDisallowedApplication(packageName)
         for (pkg in profile.appAllowlist) {
-            try { builder.addAllowedApplication(pkg) }
-            catch (e: Exception) { Log.w(TAG, "skip app $pkg", e) }
+            try { builder.addAllowedApplication(pkg); log("K: allow $pkg") }
+            catch (e: Exception) { log("K: skip $pkg ${e.message}") }
         }
 
         val pfd = try { builder.establish() } catch (e: Exception) {
-            Log.e(TAG, "establish failed", e); null
+            log("K: establish exception: ${e.message}"); null
         }
-        if (pfd == null) { fail(); return }
+        if (pfd == null) { log("K: establish returned null"); fail(); return }
         vpnInterface = pfd
 
         val fd = pfd.detachFd()
-        Log.i(TAG, "tun fd=$fd for profile=${profile.name}")
+        log("K: tun fd=$fd")
 
         val configJSON = try {
             SingBoxConfig.build(profile, fd)
         } catch (e: Exception) {
-            Log.e(TAG, "config gen failed", e)
-            fail(); return
+            log("K: config gen failed: ${e.message}"); fail(); return
         }
+        log("K: config=$configJSON")
 
-        val result = StartBox(configJSON)
-        if (result != 0) {
-            Log.e(TAG, "StartBox returned $result")
-            fail(); return
+        val logPath = File(filesDir, "egress.log").absolutePath
+        log("K: calling StartBox (log=$logPath)")
+        val result = try { StartBox(configJSON, logPath) } catch (e: Throwable) {
+            log("K: StartBox threw: ${e.javaClass.simpleName}: ${e.message}")
+            -98
         }
+        log("K: StartBox returned $result")
+        if (result != 0) { fail(); return }
 
         isRunning = true
         TunnelState.set(ProxyState.CONNECTED)
-        Log.i(TAG, "tunnel UP")
+        log("K: tunnel UP")
     }
 
     private fun fail() {
@@ -121,6 +128,7 @@ class EgressVpnService : VpnService() {
     }
 
     private fun stopTunnel() {
+        log("K: stopTunnel")
         if (isRunning) runCatching { StopBox() }
         isRunning = false
         runCatching { vpnInterface?.close() }
