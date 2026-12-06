@@ -8,22 +8,29 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.he.egress.core.CityPreset
-import com.he.egress.core.CountryPreset
+import com.he.egress.core.GeoResult
+import com.he.egress.core.GeocoderClient
 import com.he.egress.core.RegionCatalog
 import com.he.egress.ui.theme.C
 import com.he.egress.vm.LocationState
 import com.he.egress.vm.MainViewModel
+import kotlinx.coroutines.delay
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
@@ -43,6 +50,26 @@ fun LocationScreen(vm: MainViewModel) {
     var selectedCountry by remember { mutableStateOf(countries.firstOrNull { it.code == "US" } ?: countries.firstOrNull()) }
     var showCountryMenu by remember { mutableStateOf(false) }
 
+    // search state
+    var searchQuery by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<GeoResult>>(emptyList()) }
+    var searching by remember { mutableStateOf(false) }
+    val keyboard = LocalSoftwareKeyboardController.current
+
+    LaunchedEffect(searchQuery) {
+        if (searchQuery.isBlank()) {
+            results = emptyList()
+            return@LaunchedEffect
+        }
+        delay(450)
+        searching = true
+        try {
+            results = GeocoderClient.search(searchQuery)
+        } finally {
+            searching = false
+        }
+    }
+
     fun setPoint(lat: Double, lon: Double, city: CityPreset?) {
         pickedLat = lat
         pickedLon = lon
@@ -60,18 +87,130 @@ fun LocationScreen(vm: MainViewModel) {
         }
     }
 
+    fun setFromSearch(r: GeoResult) {
+        pickedLat = r.lat
+        pickedLon = r.lon
+        val mv = mapView ?: return
+        marker?.let { mv.overlays.remove(it) }
+        val m = Marker(mv).apply {
+            position = GeoPoint(r.lat, r.lon)
+            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+        }
+        mv.overlays.add(m)
+        marker = m
+        mv.controller.animateTo(GeoPoint(r.lat, r.lon))
+        profile?.let { p ->
+            vm.updateActiveLocation(r.lat, r.lon, r.shortName, r.countryCode, "")
+        }
+        // sync country picker if we recognize the country code
+        countries.firstOrNull { it.code.equals(r.countryCode, true) }?.let {
+            selectedCountry = it
+        }
+        searchQuery = ""
+        results = emptyList()
+        keyboard?.hide()
+    }
+
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(C.Bg0, C.Bg1)))) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Column(Modifier.padding(horizontal = 20.dp)) {
                 Spacer(Modifier.height(8.dp))
                 Text("location", style = MaterialTheme.typography.headlineLarge, color = C.TextHi)
-                Text("pick a country, then tap the map or a city", color = C.TextLo, fontSize = 12.sp)
-                Spacer(Modifier.height(8.dp))
+                Text("search any city or place, tap a result to spoof there",
+                    color = C.TextLo, fontSize = 12.sp)
+                Spacer(Modifier.height(10.dp))
 
                 if (profile == null) {
                     Text("select an identity first", color = C.Error, fontSize = 12.sp)
+                    Spacer(Modifier.height(10.dp))
                 } else {
-                    // Country picker
+                    // SEARCH BAR
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text("search city, landmark, or address", color = C.TextLo, fontSize = 13.sp) },
+                        leadingIcon = {
+                            Icon(Icons.Rounded.Search, null, tint = C.TextMid)
+                        },
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(onClick = {
+                                    searchQuery = ""
+                                    results = emptyList()
+                                }) {
+                                    Icon(Icons.Rounded.Clear, null, tint = C.TextMid)
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = C.Primary,
+                            unfocusedBorderColor = C.Border,
+                            focusedTextColor = C.TextHi,
+                            unfocusedTextColor = C.TextHi,
+                            cursorColor = C.Primary
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    // RESULTS
+                    if (searching) {
+                        Spacer(Modifier.height(6.dp))
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth().height(2.dp),
+                            color = C.Primary,
+                            trackColor = C.Surface
+                        )
+                    } else if (results.isNotEmpty()) {
+                        Spacer(Modifier.height(6.dp))
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(C.SurfaceHi)
+                        ) {
+                            results.take(5).forEachIndexed { idx, r ->
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable { setFromSearch(r) }
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            r.shortName,
+                                            color = C.TextHi,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            r.displayName,
+                                            color = C.TextLo,
+                                            fontSize = 10.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Text(
+                                        r.countryCode,
+                                        color = C.Primary,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                if (idx < results.take(5).lastIndex) {
+                                    Divider(color = C.Border, thickness = 0.5.dp)
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+
+                    // COUNTRY PICKER + coords
                     Box {
                         Row(
                             Modifier
@@ -83,7 +222,7 @@ fun LocationScreen(vm: MainViewModel) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Text("country", color = C.TextLo, fontSize = 10.sp)
+                                Text("browse preset cities", color = C.TextLo, fontSize = 10.sp)
                                 Text(selectedCountry?.name ?: "—", color = C.TextHi, fontSize = 14.sp)
                             }
                             Icon(Icons.Rounded.ArrowDropDown, null, tint = C.TextMid)
@@ -103,6 +242,7 @@ fun LocationScreen(vm: MainViewModel) {
                             }
                         }
                     }
+
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(
@@ -128,7 +268,6 @@ fun LocationScreen(vm: MainViewModel) {
                 Spacer(Modifier.height(8.dp))
             }
 
-            // City chips for the selected country
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
