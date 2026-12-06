@@ -1,13 +1,17 @@
 cmake_minimum_required(VERSION 3.18.1)
 project("egress")
 
-# Add all missing configuration macros here
+# Add the missing YAML version macros along with the others
 add_compile_definitions(
     LWIP_GSO=1 LWIP_TCP_GSO=1 LWIP_UDP_GSO=1 
     CONFIG_SCHED_CLOCK=1 
     CONFIG_MEMALLOC_SLICE_MAX_SIZE=4096 
     CONFIG_MEMALLOC_SLICE_ALIGN=4 
     CONFIG_MEMALLOC_SLICE_MAX_COUNT=100
+    YAML_VERSION_STRING="0.2.5"
+    YAML_VERSION_MAJOR=0
+    YAML_VERSION_MINOR=2
+    YAML_VERSION_PATCH=5
 )
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fPIC -O2 -Wno-macro-redefined -include ${CMAKE_CURRENT_SOURCE_DIR}/lwipopts.h")
