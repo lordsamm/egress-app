@@ -3,6 +3,7 @@ package com.he.egress.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
@@ -26,6 +27,7 @@ import com.he.egress.ui.components.ConnectionRing
 import com.he.egress.ui.components.StatCard
 import com.he.egress.ui.theme.C
 import com.he.egress.vm.MainViewModel
+import com.he.egress.vm.ProxyState
 
 @Composable
 fun HomeScreen(vm: MainViewModel, onNav: (String) -> Unit) {
@@ -34,25 +36,12 @@ fun HomeScreen(vm: MainViewModel, onNav: (String) -> Unit) {
 
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(C.Bg0, C.Bg1)))) {
         Box(
-            Modifier
-                .size(340.dp)
-                .offset(x = 140.dp, y = (-100).dp)
-                .blur(70.dp)
-                .background(
-                    Brush.radialGradient(listOf(C.Primary.copy(alpha = 0.35f), Color.Transparent)),
-                    CircleShape
-                )
+            Modifier.size(340.dp).offset(x = 140.dp, y = (-100).dp).blur(70.dp)
+                .background(Brush.radialGradient(listOf(C.Primary.copy(alpha = 0.35f), Color.Transparent)), CircleShape)
         )
         Box(
-            Modifier
-                .size(280.dp)
-                .align(Alignment.BottomStart)
-                .offset(x = (-120).dp, y = 120.dp)
-                .blur(70.dp)
-                .background(
-                    Brush.radialGradient(listOf(C.Cyan.copy(alpha = 0.28f), Color.Transparent)),
-                    CircleShape
-                )
+            Modifier.size(280.dp).align(Alignment.BottomStart).offset(x = (-120).dp, y = 120.dp).blur(70.dp)
+                .background(Brush.radialGradient(listOf(C.Cyan.copy(alpha = 0.28f), Color.Transparent)), CircleShape)
         )
 
         Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp)) {
@@ -63,23 +52,20 @@ fun HomeScreen(vm: MainViewModel, onNav: (String) -> Unit) {
                 IconButton(onClick = {
                     haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                     vm.refreshMockGrant()
-                    vm.pingProxy()
-                }) {
-                    Icon(Icons.Rounded.Refresh, null, tint = C.TextMid)
-                }
+                }) { Icon(Icons.Rounded.Refresh, null, tint = C.TextMid) }
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(16.dp))
 
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 ConnectionRing(
                     proxy = state.proxy,
                     loc = state.location,
-                    onTap = { vm.toggleLocation() }
+                    onTap = { vm.toggleProxy() }
                 )
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(16.dp))
 
             Text(
                 state.activeProfile?.name ?: "no identity selected",
@@ -96,11 +82,61 @@ fun HomeScreen(vm: MainViewModel, onNav: (String) -> Unit) {
                 textAlign = TextAlign.Center
             )
 
-            Spacer(Modifier.height(28.dp))
+            state.proxyError?.let { err ->
+                Spacer(Modifier.height(8.dp))
+                Box(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                        .background(C.Error.copy(alpha = 0.15f)).padding(10.dp)
+                ) {
+                    Text(err, color = C.Error, fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp))
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatCard("exit ip", state.exitIp, Modifier.weight(1f), accent = C.Cyan)
-                StatCard("country", state.exitCountry, Modifier.weight(1f), accent = C.Primary)
+                StatCard("proxy", when (state.proxy) {
+                    ProxyState.CONNECTED -> "up"
+                    ProxyState.CONNECTING -> "..."
+                    ProxyState.ERROR -> "err"
+                    ProxyState.OFFLINE -> "off"
+                }, Modifier.weight(1f), accent = C.Cyan)
+                StatCard("location", if (state.location == com.he.egress.vm.LocationState.ARMED) "on" else "off",
+                    Modifier.weight(1f), accent = C.Primary)
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(
+                    Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
+                        .background(Brush.horizontalGradient(listOf(C.Primary, C.PrimaryDim)))
+                        .padding(vertical = 16.dp)
+                        .also { }
+                        .clickableCompat { vm.toggleProxy() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        when (state.proxy) {
+                            ProxyState.CONNECTED -> "disconnect"
+                            ProxyState.CONNECTING -> "connecting..."
+                            else -> "connect proxy"
+                        },
+                        color = Color.White, fontWeight = FontWeight.Bold
+                    )
+                }
+                Box(
+                    Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
+                        .background(C.SurfaceHi)
+                        .clickableCompat { vm.toggleLocation() }
+                        .padding(vertical = 16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        if (state.location == com.he.egress.vm.LocationState.ARMED) "disarm loc" else "arm loc",
+                        color = C.TextHi, fontWeight = FontWeight.Bold
+                    )
+                }
             }
 
             Spacer(Modifier.weight(1f))
@@ -114,3 +150,6 @@ fun HomeScreen(vm: MainViewModel, onNav: (String) -> Unit) {
         }
     }
 }
+
+private fun Modifier.clickableCompat(onClick: () -> Unit): Modifier =
+    this.then(androidx.compose.foundation.clickable(onClick = onClick))

@@ -1,6 +1,9 @@
 package com.he.egress.vm
 
 import android.app.Application
+import android.content.Intent
+import android.net.VpnService
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.he.egress.core.*
@@ -20,7 +23,9 @@ data class UiState(
     val exitIp: String = "—",
     val exitCountry: String = "—",
     val latencyMs: Long = 0,
-    val mockAppGranted: Boolean = false
+    val mockAppGranted: Boolean = false,
+    val vpnPrepareIntent: Intent? = null,
+    val proxyError: String? = null
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -38,6 +43,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             activeProfile = active,
             mockAppGranted = MockLocationArmer.isSelectedAsMockApp(app)
         )
+
+        viewModelScope.launch {
+            TunnelState.state.collect { proxyState ->
+                _ui.value = _ui.value.copy(proxy = proxyState)
+            }
+        }
     }
 
     fun refreshMockGrant() {
@@ -70,21 +81,68 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _ui.value = _ui.value.copy(profiles = list, activeProfile = active)
     }
 
-    fun pingProxy() {
-        val p = _ui.value.activeProfile ?: return
-        if (!p.hasProxy) return
-        viewModelScope.launch {
-            _ui.value = _ui.value.copy(proxy = ProxyState.CONNECTING)
-            val res = HealthChecker.checkDirect()
-            _ui.value = _ui.value.copy(
-                proxy = if (res.ok) ProxyState.CONNECTED else ProxyState.ERROR,
-                exitIp = res.ip ?: "—",
-                exitCountry = res.country ?: "—",
-                latencyMs = res.ms
-            )
+    // ─── tunnel ─────────────────────────────────────────────────
+    fun toggleProxy() {
+        when (_ui.value.proxy) {
+            ProxyState.CONNECTED, ProxyState.CONNECTING -> stopProxy()
+            else -> requestProxyStart()
         }
     }
 
+    private fun requestProxyStart() {
+        val profile = _ui.value.activeProfile ?: return
+        if (!profile.hasProxy) {
+            _ui.value = _ui.value.copy(proxyError = "no proxy configured")
+            return
+        }
+        if (profile.appAllowlist.isEmpty()) {
+            _ui.value = _ui.value.copy(proxyError = "pick at least one app first")
+            return
+        }
+        _ui.value = _ui.value.copy(proxyError = null)
+
+        val prepare = VpnService.prepare(getApplication())
+        if (prepare != null) {
+            _ui.value = _ui.value.copy(vpnPrepareIntent = prepare)
+            return
+        }
+        doStartProxy(profile.id)
+    }
+
+    fun onVpnPermissionResult(granted: Boolean) {
+        _ui.value = _ui.value.copy(vpnPrepareIntent = null)
+        if (!granted) {
+            _ui.value = _ui.value.copy(proxyError = "vpn permission denied")
+            return
+        }
+        val profile = _ui.value.activeProfile ?: return
+        doStartProxy(profile.id)
+    }
+
+    private fun doStartProxy(profileId: String) {
+        val app = getApplication<Application>()
+        val intent = Intent(app, EgressVpnService::class.java).apply {
+            action = EgressVpnService.ACTION_START
+            putExtra(EgressVpnService.EXTRA_PROFILE_ID, profileId)
+        }
+        ContextCompat.startForegroundService(app, intent)
+        TunnelState.set(ProxyState.CONNECTING)
+    }
+
+    private fun stopProxy() {
+        val app = getApplication<Application>()
+        val intent = Intent(app, EgressVpnService::class.java).apply {
+            action = EgressVpnService.ACTION_STOP
+        }
+        app.startService(intent)
+        TunnelState.set(ProxyState.OFFLINE)
+    }
+
+    fun clearVpnIntent() {
+        _ui.value = _ui.value.copy(vpnPrepareIntent = null)
+    }
+
+    // ─── location ───────────────────────────────────────────────
     fun toggleLocation() {
         val app = getApplication<Application>()
         val p = _ui.value.activeProfile ?: return

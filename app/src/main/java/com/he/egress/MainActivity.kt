@@ -1,6 +1,8 @@
 package com.he.egress
 
 import android.Manifest
+import android.app.Activity
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -37,7 +39,15 @@ import com.he.egress.vm.MainViewModel
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
 
-    private val perms = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
+    private val perms = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { }
+
+    private val vpnPermission = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        vm.onVpnPermissionResult(result.resultCode == Activity.RESULT_OK)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,6 +61,15 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             EgressTheme {
+                val state by vm.ui.collectAsState()
+
+                LaunchedEffect(state.vpnPrepareIntent) {
+                    state.vpnPrepareIntent?.let { intent ->
+                        vpnPermission.launch(intent)
+                        vm.clearVpnIntent()
+                    }
+                }
+
                 val nav = rememberNavController()
                 val current = nav.currentBackStackEntryAsState().value?.destination?.route ?: "home"
                 Column(Modifier.fillMaxSize().background(C.Bg0)) {

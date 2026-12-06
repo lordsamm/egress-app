@@ -36,11 +36,11 @@
             android:exported="false"
             android:foregroundServiceType="location" />
 
-        <!-- ADDED VPN SERVICE -->
         <service
             android:name=".core.EgressVpnService"
             android:exported="false"
-            android:permission="android.permission.BIND_VPN_SERVICE">
+            android:permission="android.permission.BIND_VPN_SERVICE"
+            android:foregroundServiceType="location">
             <intent-filter>
                 <action android:name="android.net.VpnService" />
             </intent-filter>

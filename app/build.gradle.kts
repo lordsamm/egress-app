@@ -10,9 +10,8 @@ android {
         applicationId = "com.he.egress"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.2-w2"
-
+        versionCode = 2
+        versionName = "0.2-w2b"
         ndk {
             abiFilters.add("arm64-v8a")
         }
@@ -31,13 +30,6 @@ android {
     buildFeatures { compose = true }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
-    
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
-        }
-    }
 }
 
 dependencies {
