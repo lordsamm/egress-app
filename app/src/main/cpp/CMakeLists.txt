@@ -1,8 +1,14 @@
 cmake_minimum_required(VERSION 3.18.1)
 project("egress")
 
-# Force GSO and SCHED_CLOCK definitions globally
-add_compile_definitions(LWIP_GSO=1 LWIP_TCP_GSO=1 LWIP_UDP_GSO=1 CONFIG_SCHED_CLOCK=1)
+# Add all missing configuration macros here
+add_compile_definitions(
+    LWIP_GSO=1 LWIP_TCP_GSO=1 LWIP_UDP_GSO=1 
+    CONFIG_SCHED_CLOCK=1 
+    CONFIG_MEMALLOC_SLICE_MAX_SIZE=4096 
+    CONFIG_MEMALLOC_SLICE_ALIGN=4 
+    CONFIG_MEMALLOC_SLICE_MAX_COUNT=100
+)
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fPIC -O2 -Wno-macro-redefined -include ${CMAKE_CURRENT_SOURCE_DIR}/lwipopts.h")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fPIC -O2 -include ${CMAKE_CURRENT_SOURCE_DIR}/lwipopts.h")
