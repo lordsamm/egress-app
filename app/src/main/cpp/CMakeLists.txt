@@ -11,6 +11,11 @@ add_compile_definitions(
     YAML_VERSION_MAJOR=0
     YAML_VERSION_MINOR=2
     YAML_VERSION_PATCH=5
+    COMMIT_ID="egress"
+    VERSION_STRING="0.0.0"
+    MAJOR_VERSION=0
+    MINOR_VERSION=0
+    MICRO_VERSION=0
 )
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fPIC -O2 -Wno-macro-redefined -include ${CMAKE_CURRENT_SOURCE_DIR}/lwipopts.h")
@@ -31,14 +36,12 @@ include_directories(
     ${CMAKE_CURRENT_SOURCE_DIR}/hev-socks5-tunnel/third-part/hev-task-system/src/arch/arm
 )
 
-# 1. Tunnel sources (Restored hev-main.c)
 file(GLOB HEV_SOCKS5_SOURCES 
     hev-socks5-tunnel/src/*.c
     hev-socks5-tunnel/src/core/*.c
     hev-socks5-tunnel/src/misc/*.c
 )
 
-# 2. Task system sources
 file(GLOB HEV_TASK_SYSTEM_SOURCES 
     hev-socks5-tunnel/third-part/hev-task-system/src/kern/*.c
     hev-socks5-tunnel/third-part/hev-task-system/src/kern/*/*.c
@@ -50,14 +53,12 @@ file(GLOB HEV_TASK_SYSTEM_SOURCES
     hev-socks5-tunnel/third-part/hev-task-system/src/sys/unix/*.c
 )
 
-# 3. lwip sources
 file(GLOB_RECURSE LWIP_SOURCES 
     hev-socks5-tunnel/third-part/lwip/src/core/*.c
     hev-socks5-tunnel/third-part/lwip/src/netif/*.c
     hev-socks5-tunnel/third-part/lwip/src/api/*.c
 )
 
-# 4. yaml sources
 file(GLOB YAML_SOURCES hev-socks5-tunnel/third-part/yaml/src/*.c)
 
 add_library(hev-core STATIC
