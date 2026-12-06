@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
                             composable("profiles") { ProfilesScreen(vm) }
                             composable("location") { LocationScreen(vm) }
                             composable("apps") { AppPickerScreen(vm) }
+                            composable("log") { LogScreen() }
                         }
                     }
                     BottomBar(current) { route ->

@@ -10,6 +10,7 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -185,6 +186,7 @@ fun HomeScreen(vm: MainViewModel, onNav: (String) -> Unit) {
                 ActionPill(Icons.Rounded.Dns, "identities", Modifier.weight(1f)) { onNav("profiles") }
                 ActionPill(Icons.Rounded.Map, "location", Modifier.weight(1f)) { onNav("location") }
                 ActionPill(Icons.Rounded.Apps, "apps", Modifier.weight(1f)) { onNav("apps") }
+                ActionPill(Icons.Rounded.Info, "log", Modifier.weight(1f)) { onNav("log") }
             }
             Spacer(Modifier.height(20.dp))
         }

@@ -5,19 +5,20 @@ import com.google.gson.Gson
 import com.google.gson.JsonObject
 
 data class CityPreset(val name: String, val lat: Double, val lon: Double, val tz: String)
+data class CountryPreset(val code: String, val name: String, val cities: List<CityPreset>)
 
 object RegionCatalog {
 
-    private var cache: Map<String, Pair<String, List<CityPreset>>> = emptyMap()
+    private var countries: List<CountryPreset> = emptyList()
 
     fun load(context: Context) {
-        if (cache.isNotEmpty()) return
-        val raw = context.assets.open("us_cities.json").bufferedReader().use { it.readText() }
+        if (countries.isNotEmpty()) return
+        val raw = context.assets.open("world_cities.json").bufferedReader().use { it.readText() }
         val root = Gson().fromJson(raw, JsonObject::class.java)
-        val out = mutableMapOf<String, Pair<String, List<CityPreset>>>()
+        val out = mutableListOf<CountryPreset>()
         for ((code, node) in root.entrySet()) {
             val obj = node.asJsonObject
-            val countryName = obj.get("name").asString
+            val name = obj.get("name").asString
             val cities = obj.getAsJsonArray("cities").map { el ->
                 val c = el.asJsonObject
                 CityPreset(
@@ -27,14 +28,14 @@ object RegionCatalog {
                     c.get("tz").asString
                 )
             }
-            out[code] = countryName to cities
+            out.add(CountryPreset(code, name, cities))
         }
-        cache = out
+        countries = out.sortedBy { it.name }
     }
 
-    fun citiesFor(countryCode: String): List<CityPreset> =
-        cache[countryCode.uppercase()]?.second.orEmpty()
-
-    fun countryName(countryCode: String): String =
-        cache[countryCode.uppercase()]?.first ?: countryCode
+    fun all(): List<CountryPreset> = countries
+    fun citiesFor(code: String): List<CityPreset> =
+        countries.firstOrNull { it.code.equals(code, true) }?.cities.orEmpty()
+    fun countryName(code: String): String =
+        countries.firstOrNull { it.code.equals(code, true) }?.name ?: code
 }

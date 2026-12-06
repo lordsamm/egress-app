@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -18,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.he.egress.core.CityPreset
+import com.he.egress.core.CountryPreset
 import com.he.egress.core.RegionCatalog
 import com.he.egress.ui.theme.C
 import com.he.egress.vm.LocationState
@@ -37,7 +39,9 @@ fun LocationScreen(vm: MainViewModel) {
     var pickedLat by remember { mutableStateOf(profile?.location?.latitude ?: 40.7128) }
     var pickedLon by remember { mutableStateOf(profile?.location?.longitude ?: -74.0060) }
     var marker by remember { mutableStateOf<Marker?>(null) }
-    val usCities = remember { RegionCatalog.citiesFor("US") }
+    val countries = remember { RegionCatalog.all() }
+    var selectedCountry by remember { mutableStateOf(countries.firstOrNull { it.code == "US" } ?: countries.firstOrNull()) }
+    var showCountryMenu by remember { mutableStateOf(false) }
 
     fun setPoint(lat: Double, lon: Double, city: CityPreset?) {
         pickedLat = lat
@@ -52,7 +56,7 @@ fun LocationScreen(vm: MainViewModel) {
         marker = m
         mv.controller.animateTo(GeoPoint(lat, lon))
         if (city != null && profile != null) {
-            vm.updateActiveLocation(lat, lon, city.name, "US", city.tz)
+            vm.updateActiveLocation(lat, lon, city.name, selectedCountry?.code ?: "US", city.tz)
         }
     }
 
@@ -61,11 +65,45 @@ fun LocationScreen(vm: MainViewModel) {
             Column(Modifier.padding(horizontal = 20.dp)) {
                 Spacer(Modifier.height(8.dp))
                 Text("location", style = MaterialTheme.typography.headlineLarge, color = C.TextHi)
-                Text("tap on the map or pick a US city", color = C.TextLo, fontSize = 12.sp)
+                Text("pick a country, then tap the map or a city", color = C.TextLo, fontSize = 12.sp)
                 Spacer(Modifier.height(8.dp))
+
                 if (profile == null) {
                     Text("select an identity first", color = C.Error, fontSize = 12.sp)
                 } else {
+                    // Country picker
+                    Box {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(C.SurfaceHi)
+                                .clickable { showCountryMenu = true }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("country", color = C.TextLo, fontSize = 10.sp)
+                                Text(selectedCountry?.name ?: "—", color = C.TextHi, fontSize = 14.sp)
+                            }
+                            Icon(Icons.Rounded.ArrowDropDown, null, tint = C.TextMid)
+                        }
+                        DropdownMenu(
+                            expanded = showCountryMenu,
+                            onDismissRequest = { showCountryMenu = false }
+                        ) {
+                            countries.forEach { c ->
+                                DropdownMenuItem(
+                                    text = { Text(c.name) },
+                                    onClick = {
+                                        selectedCountry = c
+                                        showCountryMenu = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(
                             Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
@@ -90,12 +128,12 @@ fun LocationScreen(vm: MainViewModel) {
                 Spacer(Modifier.height(8.dp))
             }
 
+            // City chips for the selected country
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(usCities.size) { i ->
-                    val c = usCities[i]
+                items(selectedCountry?.cities.orEmpty()) { c ->
                     Box(
                         Modifier.clip(RoundedCornerShape(20.dp))
                             .background(C.SurfaceHi)
@@ -118,20 +156,15 @@ fun LocationScreen(vm: MainViewModel) {
                         setMultiTouchControls(true)
                         controller.setZoom(4.0)
                         controller.setCenter(GeoPoint(pickedLat, pickedLon))
-                        
-                        // FIXED: 2 parameters instead of 3
-                        setOnTouchListener { _, _ -> false } 
-                        
-                        // FIXED: osmdroid requires MapEventsOverlay for taps
-                        val mapEventsReceiver = object : MapEventsReceiver {
+                        setOnTouchListener { _, _ -> false }
+                        val recv = object : MapEventsReceiver {
                             override fun singleTapConfirmedHelper(p: GeoPoint?): Boolean {
                                 p?.let { setPoint(it.latitude, it.longitude, null) }
                                 return true
                             }
                             override fun longPressHelper(p: GeoPoint?): Boolean = false
                         }
-                        overlays.add(MapEventsOverlay(mapEventsReceiver))
-                        
+                        overlays.add(MapEventsOverlay(recv))
                         mapView = this
                     }
                 }

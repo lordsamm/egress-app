@@ -8,8 +8,6 @@ import "C"
 
 import (
     "context"
-    "unsafe"
-
     "github.com/sagernet/sing-box"
     "github.com/sagernet/sing-box/option"
     singjson "github.com/sagernet/sing/common/json"
@@ -17,30 +15,41 @@ import (
 
 var currentBox *box.Box
 
+// platformStub satisfies sing-box's platform interface with no-ops.
+// Without it, the library panics when it tries to call methods on a nil platform.
+type platformStub struct{}
+
+func (platformStub) UsePlatformAutoDetectInterfaceControl() bool  { return false }
+func (platformStub) AutoDetectInterfaceControl(fd int) error      { return nil }
+func (platformStub) UsePlatformInterface() bool                   { return false }
+func (platformStub) UsePlatformNetworkManager() bool              { return false }
+func (platformStub) UsePlatformWIFIState() bool                   { return false }
+
 //export StartBox
 func StartBox(configJSON *C.char) C.int {
     if currentBox != nil {
-        return -1 // already running
+        return -1
     }
 
     cfgStr := C.GoString(configJSON)
 
     var options option.Options
     if err := singjson.Unmarshal([]byte(cfgStr), &options); err != nil {
-        return -2 // config parse error
+        return -2
     }
 
     b, err := box.New(box.Options{
-        Options: options,
-        Context: context.Background(),
+        Options:  options,
+        Context:  context.Background(),
+        Platform: platformStub{},
     })
     if err != nil {
-        return -3 // box create error
+        return -3
     }
 
     if err := b.Start(); err != nil {
         b.Close()
-        return -4 // start error
+        return -4
     }
 
     currentBox = b
@@ -63,8 +72,5 @@ func IsBoxRunning() C.int {
     }
     return 0
 }
-
-// silence unused import warning
-var _ = unsafe.Pointer(nil)
 
 func main() {}
