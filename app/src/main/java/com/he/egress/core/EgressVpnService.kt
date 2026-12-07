@@ -1,11 +1,14 @@
 package com.he.egress.core
 
 import android.app.*
+import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.ParcelFileDescriptor
-import android.util.Log
 import com.he.egress.MainActivity
 import com.he.egress.vm.ProxyState
 import java.io.File
@@ -27,6 +30,8 @@ class EgressVpnService : VpnService() {
     private var isRunning = false
     private var vpnInterface: ParcelFileDescriptor? = null
     private var currentFd: Int = -1
+    private var connectivityManager: ConnectivityManager? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     private fun log(msg: String) {
         try { File(filesDir, "egress.log").appendText("[${System.currentTimeMillis()}] $msg\n") } catch (_: Exception) { }
@@ -35,7 +40,6 @@ class EgressVpnService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val store = ProfileStore(this)
         
-        // PERSISTENCE CHECK: If we restarted and were killed, block everything.
         if (store.isKilled && intent?.action != ACTION_STOP) {
             log("K: service restarted in KILLED state. Blocking traffic.")
             createNotificationChannel()
@@ -93,6 +97,8 @@ class EgressVpnService : VpnService() {
         val proxyUrl = try { SingBoxConfig.buildProxyUrl(profile) } catch (e: Exception) { closeFd(); fail(); return }
         log("K: proxyUrl=$proxyUrl")
 
+        setupConnectivityListener()
+
         val logPath = File(filesDir, "egress.log").absolutePath
         val result = try { StartTun2Socks(fd, proxyUrl, logPath) } catch (e: Throwable) { -98 }
         
@@ -101,12 +107,33 @@ class EgressVpnService : VpnService() {
             store.isKilled = true
             TunnelState.set(ProxyState.KILLED)
             updateNotification("Kill Switch Active")
-            return // DO NOT CLOSE FD
+            return
         }
 
         isRunning = true
         TunnelState.set(ProxyState.CONNECTED)
         log("K: tunnel UP")
+    }
+
+    private fun setupConnectivityListener() {
+        connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val request = NetworkRequest.Builder().build()
+        
+        networkCallback = object : ConnectivityManager.NetworkCallback() {
+            override fun onLost(network: Network) {
+                super.onLost(network)
+                log("K: Network LOST. Forcing kill switch.")
+                if (TunnelState.state.value == ProxyState.CONNECTED) {
+                    TunnelState.set(ProxyState.KILLED)
+                    updateNotification("Kill Switch Active (No Net)")
+                }
+            }
+            override fun onAvailable(network: Network) {
+                super.onAvailable(network)
+                log("K: Network AVAILABLE.")
+            }
+        }
+        connectivityManager?.registerNetworkCallback(request, networkCallback!!)
     }
 
     private fun closeFd() {
@@ -126,10 +153,11 @@ class EgressVpnService : VpnService() {
     private fun stopTunnel() {
         log("K: stopTunnel")
         val store = ProfileStore(this)
-        store.isKilled = false // Clear persistence on manual stop
+        store.isKilled = false
         if (isRunning) { currentFd = -1; try { StopTun2Socks() } catch (_: Exception) {} }
         isRunning = false
         closeFd()
+        networkCallback?.let { connectivityManager?.unregisterNetworkCallback(it) }
         TunnelState.set(ProxyState.OFFLINE)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()

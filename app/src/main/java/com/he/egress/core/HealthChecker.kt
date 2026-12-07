@@ -42,13 +42,34 @@ object HealthChecker {
                 }
             }
 
-            val req = Request.Builder().url("https://ipinfo.io/json").header("Accept", "application/json").build()
-            builder.build().newCall(req).execute().use { resp ->
+            // Try ip-api.com (HTTP) first, it rarely blocks proxies
+            try {
+                val req = Request.Builder().url("http://ip-api.com/json").build()
+                builder.build().newCall(req).execute().use { resp ->
+                    val ms = (System.nanoTime() - start) / 1_000_000
+                    if (resp.isSuccessful) {
+                        val json = JsonParser.parseString(resp.body?.string().orEmpty()).asJsonObject
+                        if (json.get("status")?.asString == "success") {
+                            return@withContext ProxyHealth(
+                                ok = true,
+                                ip = json.get("query")?.asString,
+                                city = json.get("city")?.asString,
+                                country = json.get("country")?.asString,
+                                ms = ms
+                            )
+                        }
+                    }
+                }
+            } catch (_: Exception) { }
+
+            // Fallback to ipwho.is (HTTPS)
+            val req2 = Request.Builder().url("https://ipwho.is/").build()
+            builder.build().newCall(req2).execute().use { resp ->
                 val ms = (System.nanoTime() - start) / 1_000_000
                 if (!resp.isSuccessful) return@withContext ProxyHealth(false, null, null, null, ms)
                 val json = JsonParser.parseString(resp.body?.string().orEmpty()).asJsonObject
                 ProxyHealth(
-                    ok = json.get("ip") != null,
+                    ok = json.get("success")?.asBoolean == true,
                     ip = json.get("ip")?.asString,
                     city = json.get("city")?.asString,
                     country = json.get("country")?.asString,

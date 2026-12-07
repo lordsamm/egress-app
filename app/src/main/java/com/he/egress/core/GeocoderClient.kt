@@ -24,7 +24,6 @@ object GeocoderClient {
         .readTimeout(10, TimeUnit.SECONDS)
         .build()
 
-    // simple in-memory cache so repeat queries are instant and we respect Nominatim's 1req/sec rule
     private val cache = mutableMapOf<String, List<GeoResult>>()
 
     suspend fun search(query: String): List<GeoResult> = withContext(Dispatchers.IO) {
@@ -63,6 +62,24 @@ object GeocoderClient {
             }
         } catch (_: Exception) {
             emptyList()
+        }
+    }
+
+    suspend fun reverse(lat: Double, lon: Double): String = withContext(Dispatchers.IO) {
+        val url = "https://nominatim.openstreetmap.org/reverse?format=json&lat=$lat&lon=$lon"
+        val req = Request.Builder()
+            .url(url)
+            .header("User-Agent", "Egress/1.0 (android-app)")
+            .build()
+        try {
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@withContext ""
+                val body = resp.body?.string() ?: return@withContext ""
+                val obj = JsonParser.parseString(body).asJsonObject
+                obj.get("display_name")?.asString ?: ""
+            }
+        } catch (_: Exception) {
+            ""
         }
     }
 }

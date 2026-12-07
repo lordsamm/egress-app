@@ -32,6 +32,7 @@ data class UiState(
     val proxyError: String? = null,
     val realLat: Double? = null,
     val realLon: Double? = null,
+    val realCity: String? = null,
     val realLocationError: String? = null
 )
 
@@ -66,10 +67,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     _ui.value = _ui.value.copy(proxyError = "Kill Switch Engaged. Auto-probing...")
                     
-                    // AUTO-PROBE LOOP
                     viewModelScope.launch(Dispatchers.IO) {
                         while (TunnelState.state.value == ProxyState.KILLED) {
-                            kotlinx.coroutines.delay(15_000) // Wait 15s
+                            kotlinx.coroutines.delay(15_000)
                             if (TunnelState.state.value != ProxyState.KILLED) break
                             
                             val profile = _ui.value.activeProfile ?: break
@@ -110,7 +110,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val provider = lm.getBestProvider(android.location.Criteria(), true)
                 val loc = if (provider != null) lm.getLastKnownLocation(provider) else null
                 if (loc != null) {
-                    _ui.value = _ui.value.copy(realLat = loc.latitude, realLon = loc.longitude, realLocationError = null)
+                    val city = GeocoderClient.reverse(loc.latitude, loc.longitude)
+                    _ui.value = _ui.value.copy(realLat = loc.latitude, realLon = loc.longitude, realCity = city, realLocationError = null)
                 } else {
                     _ui.value = _ui.value.copy(realLocationError = "Location unavailable")
                 }
@@ -128,7 +129,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val res = HealthChecker.checkProxy(proxyConfig)
             if (res.ok) {
-                _ui.value = _ui.value.copy(exitIp = res.ip ?: "—", proxyCity = res.city ?: res.country ?: "—")
+                _ui.value = _ui.value.copy(exitIp = res.ip ?: "—", proxyCity = "${res.city}, ${res.country}")
             }
         }
     }

@@ -85,7 +85,7 @@ fun HomeScreen(vm: MainViewModel, onNav: (String) -> Unit) {
                     Text("%.4f, %.4f".format(activeLoc.latitude, activeLoc.longitude), color = C.TextMid, fontSize = 12.sp)
                 } else {
                     if (state.realLat != null && state.realLon != null) {
-                        Text("Current Device GPS", color = C.TextHi, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text(state.realCity?.substringBefore(",") ?: "Current Device GPS", color = C.TextHi, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         Text("%.4f, %.4f".format(state.realLat, state.realLon), color = C.TextMid, fontSize = 12.sp)
                     } else {
                         Text(state.realLocationError ?: "Fetching GPS...", color = C.TextLo, fontSize = 14.sp)
