@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.he.egress.ui.components.ActionPill
 import com.he.egress.ui.components.ConnectionRing
-import com.he.egress.ui.components.GlassCard
 import com.he.egress.ui.theme.C
 import com.he.egress.vm.LocationState
 import com.he.egress.vm.MainViewModel
@@ -52,61 +51,23 @@ fun HomeScreen(vm: MainViewModel, onNav: (String) -> Unit) {
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(20.dp))
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 ConnectionRing(proxy = state.proxy, loc = state.location, onTap = { vm.toggleProxy() })
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(20.dp))
             Text(state.activeProfile?.name ?: "no identity selected", style = MaterialTheme.typography.titleMedium, color = C.TextHi, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
             Text(state.activeProfile?.summary ?: "create an identity to begin", style = MaterialTheme.typography.bodyMedium, color = C.TextLo, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
 
             state.proxyError?.let { err ->
-                Spacer(Modifier.height(8.dp))
-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(C.Error.copy(alpha = 0.15f)).padding(10.dp)) {
-                    Text(err, color = C.Error, fontSize = 12.sp)
+                Spacer(Modifier.height(12.dp))
+                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(C.Error.copy(alpha = 0.15f)).padding(12.dp)) {
+                    Text(err, color = C.Error, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
-
-            GlassCard(Modifier.fillMaxWidth()) {
-                val isSpoofed = state.location == LocationState.ARMED
-                val activeLoc = state.activeProfile?.location
-                
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(if (isSpoofed) "SPOOFED LOCATION" else "REAL LOCATION", color = if (isSpoofed) C.Primary else C.Cyan, style = MaterialTheme.typography.labelSmall)
-                    Icon(if (isSpoofed) Icons.Rounded.VisibilityOff else Icons.Rounded.MyLocation, null, tint = if (isSpoofed) C.Primary else C.Cyan, modifier = Modifier.size(16.dp))
-                }
-                Spacer(Modifier.height(8.dp))
-                
-                if (isSpoofed && activeLoc != null) {
-                    Text(activeLoc.label, color = C.TextHi, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    Text("%.4f, %.4f".format(activeLoc.latitude, activeLoc.longitude), color = C.TextMid, fontSize = 12.sp)
-                } else {
-                    if (state.realLat != null && state.realLon != null) {
-                        Text(state.realCity?.substringBefore(",") ?: "Current Device GPS", color = C.TextHi, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        Text("%.4f, %.4f".format(state.realLat, state.realLon), color = C.TextMid, fontSize = 12.sp)
-                    } else {
-                        Text(state.realLocationError ?: "Fetching GPS...", color = C.TextLo, fontSize = 14.sp)
-                    }
-                }
-            }
-            
-            Spacer(Modifier.height(12.dp))
-            
-            if (state.proxy == ProxyState.CONNECTED || state.proxy == ProxyState.KILLED) {
-                GlassCard(Modifier.fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(if (state.proxy == ProxyState.KILLED) "INTERNET BLOCKED" else "PROXY EXIT", color = if (state.proxy == ProxyState.KILLED) C.Error else C.Cyan, style = MaterialTheme.typography.labelSmall)
-                        Text(state.exitIp, color = C.TextHi, style = MaterialTheme.typography.labelSmall)
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Text(if (state.proxy == ProxyState.KILLED) "Blocking traffic. Auto-probing..." else state.proxyCity ?: "Detecting location...", color = C.TextHi, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                }
-            }
-
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.weight(1f))
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(
@@ -130,7 +91,7 @@ fun HomeScreen(vm: MainViewModel, onNav: (String) -> Unit) {
                 }
             }
 
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(24.dp))
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ActionPill(Icons.Rounded.Dns, "identities", Modifier.weight(1f)) { onNav("profiles") }

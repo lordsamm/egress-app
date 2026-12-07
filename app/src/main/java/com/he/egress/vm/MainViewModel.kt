@@ -1,9 +1,7 @@
 package com.he.egress.vm
 
-import android.annotation.SuppressLint
 import android.app.Application
 import android.content.Intent
-import android.location.LocationManager
 import android.net.VpnService
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
@@ -24,16 +22,9 @@ data class UiState(
     val activeProfile: IdentityProfile? = null,
     val proxy: ProxyState = ProxyState.OFFLINE,
     val location: LocationState = LocationState.IDLE,
-    val exitIp: String = "—",
-    val proxyCity: String? = null,
-    val latencyMs: Long = 0,
     val mockAppGranted: Boolean = false,
     val vpnPrepareIntent: Intent? = null,
-    val proxyError: String? = null,
-    val realLat: Double? = null,
-    val realLon: Double? = null,
-    val realCity: String? = null,
-    val realLocationError: String? = null
+    val proxyError: String? = null
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -50,15 +41,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             activeProfile = active,
             mockAppGranted = MockLocationArmer.isSelectedAsMockApp(app)
         )
-        fetchRealLocation()
 
         viewModelScope.launch {
             TunnelState.state.collect { proxyState ->
                 _ui.value = _ui.value.copy(proxy = proxyState)
-
-                if (proxyState == ProxyState.CONNECTED) {
-                    pingProxy(_ui.value.activeProfile)
-                }
 
                 if (proxyState == ProxyState.KILLED) {
                     if (_ui.value.location == LocationState.ARMED || _ui.value.location == LocationState.ARMING) {
@@ -67,9 +53,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     _ui.value = _ui.value.copy(proxyError = "Kill Switch Engaged. Auto-probing...")
                     
+                    // AUTO-PROBE LOOP
                     viewModelScope.launch(Dispatchers.IO) {
                         while (TunnelState.state.value == ProxyState.KILLED) {
-                            kotlinx.coroutines.delay(15_000)
+                            kotlinx.coroutines.delay(15_000) // Wait 15s
                             if (TunnelState.state.value != ProxyState.KILLED) break
                             
                             val profile = _ui.value.activeProfile ?: break
@@ -94,42 +81,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     MockLocationArmer.disarm(getApplication())
                     _ui.value = _ui.value.copy(location = LocationState.IDLE)
                 }
-                
-                if (proxyState == ProxyState.OFFLINE) {
-                    fetchRealLocation()
-                }
-            }
-        }
-    }
-
-    @SuppressLint("MissingPermission")
-    fun fetchRealLocation() {
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val lm = getApplication<Application>().getSystemService(Application.LOCATION_SERVICE) as LocationManager
-                val provider = lm.getBestProvider(android.location.Criteria(), true)
-                val loc = if (provider != null) lm.getLastKnownLocation(provider) else null
-                if (loc != null) {
-                    val city = GeocoderClient.reverse(loc.latitude, loc.longitude)
-                    _ui.value = _ui.value.copy(realLat = loc.latitude, realLon = loc.longitude, realCity = city, realLocationError = null)
-                } else {
-                    _ui.value = _ui.value.copy(realLocationError = "Location unavailable")
-                }
-            } catch (e: SecurityException) {
-                _ui.value = _ui.value.copy(realLocationError = "Permission denied")
-            } catch (e: Exception) {
-                _ui.value = _ui.value.copy(realLocationError = "GPS error")
-            }
-        }
-    }
-
-    fun pingProxy(profile: IdentityProfile?) {
-        val p = profile ?: return
-        val proxyConfig = p.proxy ?: return
-        viewModelScope.launch {
-            val res = HealthChecker.checkProxy(proxyConfig)
-            if (res.ok) {
-                _ui.value = _ui.value.copy(exitIp = res.ip ?: "—", proxyCity = "${res.city}, ${res.country}")
             }
         }
     }
@@ -221,7 +172,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             LocationState.ARMED, LocationState.ARMING -> {
                 MockLocationArmer.disarm(app)
                 _ui.value = _ui.value.copy(location = LocationState.IDLE)
-                fetchRealLocation()
             }
             else -> {
                 if (!MockLocationArmer.isSelectedAsMockApp(app)) {
